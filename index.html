@@ -6,30 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#18152f">
 <link rel="icon" href="data:,">
-<script>
-/* CDN 加速引导：GitHub Pages 单线程吞吐过低（实测约 36 KB/s），
-   在 github.io 上改为从 jsDelivr 拉取主包与场景数据；
-   其它环境（本地 HTTP 服务）保持相对路径，完全离线。 */
-(function () {
-  var CDN = 'https://cdn.jsdelivr.net/gh/zay448345045/open-diving@v2/';
-  var useCdn = /(^|\.)github\.io$/.test(location.hostname);
-  var css = document.createElement('link');
-  css.rel = 'stylesheet';
-  css.href = (useCdn ? CDN : './') + 'assets/index-B04PzigQ.css';
-  document.head.appendChild(css);
-  var js = document.createElement('script');
-  js.type = 'module';
-  js.src = (useCdn ? CDN : './') + 'assets/index-bWaQDrg2.js';
-  js.onerror = function () {
-    if (!useCdn) return;
-    var s2 = document.createElement('script');
-    s2.type = 'module';
-    s2.src = './assets/index-bWaQDrg2.js';
-    document.body.appendChild(s2);
-  };
-  document.body.appendChild(js);
-})();
-</script>
+<link id="boot-css" rel="stylesheet" href="./assets/index-B04PzigQ.css">
 </head>
 <body>
 <canvas id="scene" aria-label="2.5D. Move with WASD, hold Shift to sprint, press Space to jump, hold E to swing, and press Escape for all controls."></canvas>
@@ -61,4 +38,27 @@
   <button type="button" hidden>Try again</button>
   <noscript>Enable JavaScript to play.</noscript>
 </div>
+<script>
+/* GitHub Pages 单连接吞吐极低（实测约 5 KB/s），在 github.io 上把主包与样式切到 jsDelivr；
+   本地 HTTP 服务保持相对路径，完全离线可用。脚本置于 body 末尾，document.body 必然存在。 */
+(function () {
+  var CDN = 'https://cdn.jsdelivr.net/gh/zay448345045/open-diving@v3/';
+  var useCdn = /(^|\.)github\.io$/.test(location.hostname);
+  if (useCdn) {
+    var css = document.getElementById('boot-css');
+    if (css) css.href = CDN + 'assets/index-B04PzigQ.css';
+  }
+  var js = document.createElement('script');
+  js.type = 'module';
+  js.src = (useCdn ? CDN : './') + 'assets/index-bWaQDrg2.js';
+  js.onerror = function () {
+    if (!useCdn) return;
+    var fallback = document.createElement('script');
+    fallback.type = 'module';
+    fallback.src = './assets/index-bWaQDrg2.js';
+    document.body.appendChild(fallback);
+  };
+  document.body.appendChild(js);
+})();
+</script>
 </body></html>
