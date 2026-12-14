@@ -39,26 +39,81 @@
   <noscript>Enable JavaScript to play.</noscript>
 </div>
 <script>
-/* GitHub Pages 单连接吞吐极低（实测约 5 KB/s），在 github.io 上把主包与样式切到 jsDelivr；
-   本地 HTTP 服务保持相对路径，完全离线可用。脚本置于 body 末尾，document.body 必然存在。 */
+/* 全量 GitHub 加速引导
+   1) 加速站（gh.jsdelivr.fyi / github.fxxk.dedyn.io）对 raw 文件返回 text/plain，
+      不能直接作为 <script type="module" src>，因此改为 fetch 文本 -> Blob -> import()；
+   2) CSS 同样改为取回文本后内联 <style>，并把字体 url() 改写为加速站绝对地址；
+   3) 主包内的场景与音频地址由 window.__ASSET_ROOT__ 注入，因此全部资源都走加速站；
+   4) 加速站全部失败时回落 jsDelivr，再失败回落同源 Pages；本地 HTTP 服务直接用相对路径。 */
 (function () {
-  var CDN = 'https://cdn.jsdelivr.net/gh/zay448345045/open-diving@v3/';
-  var useCdn = /(^|\.)github\.io$/.test(location.hostname);
-  if (useCdn) {
-    var css = document.getElementById('boot-css');
-    if (css) css.href = CDN + 'assets/index-B04PzigQ.css';
+  var OWNER = 'zay448345045', REPO = 'open-diving', VER = 'v4';
+  var RAW = 'https://raw.githubusercontent.com/' + OWNER + '/' + REPO + '/' + VER + '/';
+  var SOURCES = [
+    'https://gh.jsdelivr.fyi/' + RAW,
+    'https://github.fxxk.dedyn.io/' + RAW,
+    'https://cdn.jsdelivr.net/gh/' + OWNER + '/' + REPO + '@' + VER + '/'
+  ];
+  var onPages = /(^|\.)github\.io$/.test(location.hostname);
+  var msgEl = document.getElementById('dawn-message');
+  var linkEl = document.getElementById('boot-css');
+
+  function say(text) { if (msgEl) msgEl.textContent = text; }
+
+  function loadSameOrigin() {
+    var s = document.createElement('script');
+    s.type = 'module';
+    s.src = './assets/index-bWaQDrg2.js';
+    document.body.appendChild(s);
   }
-  var js = document.createElement('script');
-  js.type = 'module';
-  js.src = (useCdn ? CDN : './') + 'assets/index-bWaQDrg2.js';
-  js.onerror = function () {
-    if (!useCdn) return;
-    var fallback = document.createElement('script');
-    fallback.type = 'module';
-    fallback.src = './assets/index-bWaQDrg2.js';
-    document.body.appendChild(fallback);
-  };
-  document.body.appendChild(js);
+
+  if (!onPages) { loadSameOrigin(); return; }
+  if (linkEl) linkEl.disabled = true;
+
+  function getText(url, ms) {
+    var ctrl = new AbortController();
+    var timer = setTimeout(function () { ctrl.abort(); }, ms);
+    return fetch(url, { signal: ctrl.signal }).then(function (res) {
+      clearTimeout(timer);
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return res.text();
+    }, function (err) { clearTimeout(timer); throw err; });
+  }
+
+  function applyCss(base) {
+    return getText(base + 'assets/index-B04PzigQ.css', 12000).then(function (css) {
+      var style = document.createElement('style');
+      style.textContent = css.replace(/url\((['"]?)\.\//g, function (m, quote) {
+        return 'url(' + (quote || '') + base + 'assets/';
+      });
+      document.head.appendChild(style);
+      if (linkEl) linkEl.disabled = true;
+    }).catch(function () {
+      if (linkEl) linkEl.disabled = false;
+    });
+  }
+
+  function trySource(index) {
+    if (index >= SOURCES.length) {
+      say('');
+      loadSameOrigin();
+      return;
+    }
+    var base = SOURCES[index];
+    say('正在从加速节点 ' + (index + 1) + ' 加载城市资源…');
+    var started = Date.now();
+    getText(base + 'assets/index-bWaQDrg2.js', 30000).then(function (code) {
+      window.__ASSET_ROOT__ = base;
+      window.__ASSET_MS__ = Date.now() - started;
+      applyCss(base);
+      say('');
+      return import(URL.createObjectURL(new Blob([code], { type: 'text/javascript' })));
+    }).catch(function (err) {
+      console.warn('[cdn] source ' + (index + 1) + ' failed:', base, err && err.message);
+      trySource(index + 1);
+    });
+  }
+
+  trySource(0);
 })();
 </script>
 </body></html>
